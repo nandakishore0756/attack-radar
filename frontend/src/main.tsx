@@ -57,6 +57,7 @@ function App() {
     [tab, T] = useState("Overview"),
     [clock, C] = useState(Date.now());
   const [frozen, F] = useState<Entry[]>([]);
+  const [radarMode, setRadarMode] = useState(false);
   useEffect(() => {
     const id = setInterval(() => C(Date.now()), 1000);
     return () => clearInterval(id);
@@ -79,6 +80,8 @@ function App() {
         let data = await res.json();
         if (!stop) {
           D(data);
+          if (data.source === "radar") setRadarMode(true);
+          if (data.source === "demo") setRadarMode(false);
           E(false);
         }
       } catch {
@@ -229,16 +232,18 @@ function App() {
                 onChange={(e) => K(e.target.value)}
               >
                 {Object.entries({
-                  all: radar ? "Network DDoS (L3/4)" : "All attack types",
+                  all: radarMode ? "Layer 3/4 DDoS" : "All attack types",
                   l3: "Layer 3/4 DDoS",
                   l7: "Layer 7 DDoS",
                   bot: "Bot traffic",
                   sensor: "Local sensors",
-                }).map(([k, n]) => (
-                  <option key={k} value={k}>
-                    {n}
-                  </option>
-                ))}
+                })
+                  .filter(([k]) => !radarMode || k !== "l3" || kind === "l3")
+                  .map(([k, n]) => (
+                    <option key={k} value={k}>
+                      {n}
+                    </option>
+                  ))}
               </select>
               <ChevronDown size={12} />
             </label>
