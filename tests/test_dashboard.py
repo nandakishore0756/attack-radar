@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.adapters.radar import collect
-from backend.main import app
+from backend.main import app, peers
 from backend.normalize import Sensor, normalize
 
 
@@ -176,3 +176,22 @@ def test_poll_retries_and_reuses_cache(monkeypatch):
     assert delays == [12] and len(calls) == 7 and len(messages) == 6
     assert radar.view(db, "24h", "all")["updated"] is not None
     db.dispose()
+
+
+def test_auth_before_body_parsing(client):
+    for body in ("{}", "{"):
+        response = client.post(
+            "/ingest", content=body, headers={"Content-Type": "application/json"}
+        )
+        assert response.status_code == 401
+    assert (
+        client.post("/ingest", json={}, headers={"X-API-Key": "wrong"}).status_code
+        == 401
+    )
+
+
+def test_disconnect_removes_subscriptions(client):
+    for _ in range(50):
+        with client.websocket_connect("/ws/events"):
+            assert len(peers) == 1
+        assert not peers

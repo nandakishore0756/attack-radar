@@ -90,7 +90,7 @@ Use Python 3.11+ and Node.js 22+. From the repository root:
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-pip install -r backend/requirements.txt
+pip install -r backend/requirements-dev.txt
 python -m pytest -q
 (cd frontend && npm ci && npm run build)
 uvicorn backend.main:app --port 3000 --no-access-log

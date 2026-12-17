@@ -6,16 +6,20 @@ from collections import deque
 from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
+import anyio
 from fastapi import (
     Depends,
     FastAPI,
-    Header,
+    APIRouter,
+    Request,
+    WebSocketDisconnect,
     HTTPException,
     WebSocket,
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from sqlalchemy import func, select
 from starlette.staticfiles import StaticFiles
 
@@ -191,11 +195,27 @@ def top(dimension: Literal["origins", "targets", "vectors"], data=Depends(dashbo
     return data[dimension]
 
 
-@app.post("/ingest", status_code=202)
-async def ingest(item: Sensor, x_api_key: str = Header(default="")):
-    key = os.getenv("INGEST_API_KEY")
-    if not key or not hmac.compare_digest(key.encode(), x_api_key.encode()):
-        raise HTTPException(401, "Invalid key")
+class IngestRoute(APIRoute):
+    """Authenticate before FastAPI reads or parses the request body."""
+
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def authenticate(request: Request):
+            key = os.getenv("INGEST_API_KEY")
+            provided = request.headers.get("X-API-Key", "")
+            if not key or not hmac.compare_digest(key.encode(), provided.encode()):
+                raise HTTPException(401, "Invalid key")
+            return await handle(request)
+
+        return authenticate
+
+
+sensor_routes = APIRouter(route_class=IngestRoute)
+
+
+@sensor_routes.post("/ingest", status_code=202)
+async def ingest(item: Sensor):
     stamp = time.monotonic()
     while requests and requests[0] < stamp - 60:
         requests.popleft()
@@ -204,6 +224,9 @@ async def ingest(item: Sensor, x_api_key: str = Header(default="")):
     requests.append(stamp)
     save(normalize(item))
     return {"accepted": True}
+
+
+app.include_router(sensor_routes)
 
 
 @app.websocket("/ws/events")
@@ -223,25 +246,25 @@ async def stream(ws: WebSocket):
     peers.add(queue)
 
     async def write():
-        while True:
-            try:
-                row = await asyncio.wait_for(queue.get(), 15)
-            except asyncio.TimeoutError:
-                row = {"source": "heartbeat"}
-            await ws.send_json(row)
+        try:
+            while True:
+                try:
+                    row = await asyncio.wait_for(queue.get(), 15)
+                except asyncio.TimeoutError:
+                    row = {"source": "heartbeat"}
+                await ws.send_json(row)
+        except (WebSocketDisconnect, OSError):
+            group.cancel_scope.cancel()
 
-    async def read():
-        while True:
-            await ws.receive_text()
-
-    tasks = [asyncio.create_task(f()) for f in (write, read)]
     try:
-        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        async with anyio.create_task_group() as group:
+            group.start_soon(write)
+            while True:
+                if (await ws.receive())["type"] == "websocket.disconnect":
+                    group.cancel_scope.cancel()
+                    break
     finally:
         peers.discard(queue)
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 if os.path.isdir("frontend/dist"):
