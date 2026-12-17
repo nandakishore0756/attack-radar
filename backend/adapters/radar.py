@@ -90,7 +90,9 @@ async def collect(client, window, kind):
             if kind == "l3"
             else [("mitigation_product", "vectors")]
         ) + [("industry", "industries")]:
-            data[field] = ranked((await get(prefix + "summary/" + dim))["summary_0"])
+            data[field] = ranked(
+                (await get(prefix + "summary/" + dim.upper()))["summary_0"]
+            )
         for dim in ["origin", "target"]:
             rows = (await get(prefix + "top/locations/" + dim))["top_0"]
             data[dim + "s"] = [

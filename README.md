@@ -22,8 +22,8 @@ The adapter uses the following paths relative to `https://api.cloudflare.com/cli
 
 | Dataset | Paths |
 | --- | --- |
-| Network DDoS | `attacks/layer3/timeseries`, `summary/{vector,protocol,industry}`, `top/locations/{origin,target}`, `top/attacks` under the same layer |
-| HTTP DDoS | `attacks/layer7/timeseries`, `summary/{mitigation_product,industry}`, `top/locations/{origin,target}`, `top/attacks` under the same layer |
+| Network DDoS | `attacks/layer3/timeseries`, `summary/{VECTOR,PROTOCOL,INDUSTRY}`, `top/locations/{origin,target}`, `top/attacks` under the same layer |
+| HTTP DDoS | `attacks/layer7/timeseries`, `summary/{MITIGATION_PRODUCT,INDUSTRY}`, `top/locations/{origin,target}`, `top/attacks` under the same layer |
 | Bot traffic | `http/summary/bot_class`, `http/timeseries_groups/bot_class` |
 
 The map draws routes only when both country codes are available in a pair. Route updates in the Radar feed carry the collection time. Arcs show country-level relationships. Protocols and industries are available in the summary JSON. [Radar attack API](https://developers.cloudflare.com/api/resources/radar/subresources/attacks/) · [Radar HTTP API](https://developers.cloudflare.com/api/resources/radar/subresources/http/)
