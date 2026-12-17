@@ -1,0 +1,19 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      CF_API_TOKEN: ${CF_API_TOKEN:-}
+      POLL_SECONDS: ${POLL_SECONDS:-900}
+      INGEST_API_KEY: ${INGEST_API_KEY:-}
+      INGEST_PER_MINUTE: ${INGEST_PER_MINUTE:-120}
+      SENSOR_COUNTRY: ${SENSOR_COUNTRY:-}
+      GEOLITE2_PATH: ${GEOLITE2_PATH:-}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/radar.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    volumes:
+      - radar-data:/data
+      - ./geoip:/geoip:ro
+volumes:
+  radar-data:

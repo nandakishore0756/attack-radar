@@ -1,0 +1,9 @@
+.venv/
+.env
+*.db*
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+geoip/
+.git/
